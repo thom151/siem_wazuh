@@ -140,18 +140,20 @@ I then accessed the Wazuh dashboard to check whether the Windows and Kali Linux 
 
 Finally, I inspected the security events in the Wazuh dashboard to confirm that logs were being collected from the monitored endpoints.
 
-![Connected Wazuh Agents](screenshots/connected-agents.png)# Detection Testing
+![Connected Wazuh Agents](screenshots/connected-agents.png)
+
+## Detection Testing
 1. File Integrity Monitoring (FIM) Test
 Since the agent is monitoring the `FIM_TEST` directory under the `C:` folder, I created a dictionary, with the same name, and created a text file called `test.txt`, then I modified the file, and then at last, deleted it.
 
-Under the file integrity monitoring page of the Wazuh dashboard, the agent was successful in detecting and sending reports about addition, modification, and deletion to the server.
+Under the file integrity monitoring page of the Wazuh dashboard, the agent was successful in detecting and sending reports about addition, modifica, and deletion to the server.
 
-![fim-detection](fim-detection.png)
+![fim-detection](screenshots/fim-detection.png)
 
 2. Virus Detection Testing
 I downloaded the EICAR antivirus test file, which is desinged to safely test antivirus detection without using actual manware. After generating the test file on the Windows endpoint, I checked whether whether Windows Defender detected it and whether the event was reported to Wazuh
 
-![eicar-detection](screenshots/eicar-detection.png>) 
+![eicar-detection](screenshots/eicar-detection.png) 
 
 3. Sysmon Process Monitoring Test
 To test process monitoring, I executed a process on the Windows endpoint to generate a Sysmon process creation event. I then checked the Wazuh dashboard to verify whether the event was collected and reported by the agent.
