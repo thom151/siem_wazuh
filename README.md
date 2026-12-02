@@ -13,78 +13,115 @@ This project was created to setup a home Security Information and Event Manageme
 
 ## Architecture
 
-1. Tools and Technologies
-| Component               | Purpose                                 |
-| ----------------------- | --------------------------------------- |
-| VMwareWorkstation Pro   | Hosts the virtual machines              |
-| Ubuntu server 24.04 LTS | Hosts the Wazuh SIEM                    |
-| Wazuh                   | Collects and analyses security events   |
-| Windows                 | Monitored endpoing using Wazuh agent    |
-| Kali Linux              | Linux endpoint using Wazuh agent        |
-| Windows Defender        | Provides antivirus detection events     |
-| Sysmon                  | Provides detailed Windows activity logs |
+### 1. Tools and Technologies
 
-2. Network Cofiguration
-The Ubuntu Wazuh Server's network connection was set to bridged rather than VMware's virtual NAT, so that it can be treated as a separate device from my computer and communicate with other devices, which simulates the usual topology in setting up SIEM and devices to monitor.
+| Component | Purpose |
+| --- | --- |
+| VMware Workstation Pro | Hosts the virtual machines |
+| Ubuntu Server 24.04 LTS | Hosts the Wazuh SIEM |
+| Wazuh | Collects and analyses security events |
+| Windows | Monitored endpoint using Wazuh agent |
+| Kali Linux | Linux endpoint using Wazuh agent |
+| Windows Defender | Provides antivirus detection events |
+| Sysmon | Provides detailed Windows activity logs |
 
-With bridged networking configured with my Kali Linux VM as well, it now has the same network as my Ubuntu VM Wazuh server, and my laptop, therefore, they can communicate with each other. 
+### 2. Network Configuration
 
-I also had to make sure that my Ubuntu's IP doesnt keep on changing because I don't want to configure my Wazuh Agent's ossec configuration file everytime I turn it off. So, I gave my Ubuntu Wazuh Server a static IP by configuring it using DHCP reservation in my Router's admin page.
+The Ubuntu Wazuh Server's network connection was set to bridged rather than VMware's virtual NAT, allowing it to act as a separate device on my local network and communicate with other devices.
 
+With bridged networking configured on my Kali Linux VM as well, my Kali Linux VM, Ubuntu Wazuh Server, and Windows laptop are connected to the same local network, allowing them to communicate with each other.
 
-3. Architecture Diagram
-![siem-architecture](siem-architecture.jpg)
+To prevent the Ubuntu Server's IP address from changing and causing agent connectivity issues, I configured a DHCP reservation through my router's administration page.
+
+### 3. Architecture Diagram
+![SIEM Architecture](siem-architecture.jpg)
 
 ## Implementation
-1. Ubuntu Server Setup
-To setup the Ubuntu server, I had to download VMware Workstation Pro and the Ubuntu server 24.04 LTS version ISO file. Then I basically just installed Ubuntu into VMware, but I had to configure the VM's network to bridged.
 
-2. Wazuh Installation
-Once Ubuntu was setup, I installed Wazuh Server by following the instruction on their website. The command was `curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh && sudo bash ./wazuh-install.sh -a`
+### 1. Ubuntu Server Setup
 
-3. Agent Configuration
-After that, since my Ubuntu Wazuh Server is on the same network as my laptop, I can access the Wazuh dashboard using my Server's IP. Once logged in, I navigated to Wazuh, and clicked add agent. I selected Windows, enter the Server's IP, and copy the generated PowerShell command. 
+To set up the Ubuntu server, I had to download VMware Workstation Pro and the Ubuntu Server 24.04 LTS version ISO file. Then I basically just installed Ubuntu into VMware, but I had to configure the VM's network to bridged.
 
-From there, I had to open PowerShell as administrator, paste and run the script, start the agent, and set it to automatically run as soon as Windows boot by running: 
-`NET START WazuhSvc`
-`Set-Service -Name WazuhSvc -StartupType Automatic`
+### 2. Wazuh Installation
 
-Going back to Wazuh's dashboard, I can see one Agent connected. 
+Once Ubuntu was set up, I installed Wazuh Server by following the instruction on their website. The command was:
+
+```bash
+curl -sO https://packages.wazuh.com/4.14/wazuh-install.sh && sudo bash ./wazuh-install.sh -a
+```
+
+### 3. Agent Configuration
+
+After that, since my Ubuntu Wazuh Server is on the same network as my laptop, I can access the Wazuh dashboard using my Server's IP. Once logged in, I navigated to Wazuh, and clicked add agent. I selected Windows, enter the Server's IP, and copy the generated PowerShell command.
+
+From there, I had to open PowerShell as administrator, paste and run the script, start the agent, and set it to automatically run as soon as Windows boot by running:
+
+```powershell
+NET START WazuhSvc
+Set-Service -Name WazuhSvc -StartupType Automatic
+```
+
+Going back to Wazuh's dashboard, I can see one Agent connected.
 
 I wanted another agent so, I installed another VM machine into my VMware, this time, it a Kali Linux with the same network configuration. Then, I did the same thing as I did on my Windows machine, with my Kali Linux.
 
+### 4. Security Monitoring Configuration
 
-4. Security Monitoring Configuration
 There were three security monitoring features I configured with my agent, which are: File Integrity Monitoring, Windows Defender event collection, and Sysmon Integration.
 
-- **File Integrity Monitoring**
+#### File Integrity Monitoring
+
 The configuration file for Wazuh Agent can be seen on the following:
+
 - Windows: `C:\Program Files (x86)\ossec-agent\ossec.conf`
-- Linux : `/var/ossec/etc/ossec.conf`
+- Linux: `/var/ossec/etc/ossec.conf`
 
-I edited the xml file and put `<directories> check_all="yes" realtime="yes">C:\FIM_TEST<directories>` under the File Integrity Monitoring section and syscheck for both configuration files. Then I had to restart the Wazuh Agent using:
-- Windows: `Restart-Service -Name WazuhSVC`
-- Linux: `sudo systemctl restart wazuh-agent`
+I edited the XML file and put
 
-- **Windows Defender Integration**
+```xml
+<directories> check_all="yes" realtime="yes">C:\FIM_TEST<directories>
+```
+
+under the File Integrity Monitoring section and syscheck for both configuration files. Then I had to restart the Wazuh Agent using:
+
+**Windows:**
+
+```powershell
+Restart-Service -Name WazuhSvc
+```
+
+**Linux:**
+
+```bash
+sudo systemctl restart wazuh-agent
+```
+
+#### Windows Defender Integration
+
 Almost at the end of the config file, I appended the following:
+
 ```xml
 <localfile>
-  <location>Microsoft-Windows-Windows Defender/Operational</location>
-  <log_format>eventchannel</log_format>
+    <location>Microsoft-Windows-Windows Defender/Operational</location>
+    <log_format>eventchannel</log_format>
 </localfile>
 ```
 
-- **Sysmon Integration**
-Just under the Windows Defented Integration Section, I appended the following:
+#### Sysmon Integration
+
+Just under the Windows Defender Integration Section, I appended the following:
+
 ```xml
 <localfile>
-  <location>Microsoft-Windows-Sysmon/Operational</location>
-  <log_format>eventchannel</log_format>
+    <location>Microsoft-Windows-Sysmon/Operational</location>
+    <log_format>eventchannel</log_format>
 </localfile>
 ```
-- **Custom Rule Detection**
-I also added some custom rule detection by going to Wazuh dashboard rules page. Finding local_rules.xml, I added a group by appending:
+
+#### Custom Rule Detection
+
+I also added some custom rule detection by going to Wazuh dashboard rules page. Finding `local_rules.xml`, I added a group by appending:
+
 ```xml
 <group name="sysmon, custom">
     <rule id="100002" level="8">
@@ -95,16 +132,15 @@ I also added some custom rule detection by going to Wazuh dashboard rules page. 
 </group>
 ```
 
-5. Verification
-After completing the installation and configuration, I verified that the Wazuh Manager and its agents were running correctly. On the Ubuntu Server, I used systemctl to check the status of the Wazuh Manager service.
+### 5. Verification
+
+After completing the installation and configuration, I verified that the Wazuh Manager and its agents were running correctly. On the Ubuntu Server, I used `systemctl` to check the status of the Wazuh Manager service.
 
 I then accessed the Wazuh dashboard to check whether the Windows and Kali Linux agents were connected and displaying an active status. I also checked the agent services on both endpoints to ensure they were running.
 
 Finally, I inspected the security events in the Wazuh dashboard to confirm that logs were being collected from the monitored endpoints.
 
-![connected-agents.png](screenshots/connected-agents.png)
-
-## Detection Testing
+![Connected Wazuh Agents](screenshots/connected-agents.png)# Detection Testing
 1. File Integrity Monitoring (FIM) Test
 Since the agent is monitoring the `FIM_TEST` directory under the `C:` folder, I created a dictionary, with the same name, and created a text file called `test.txt`, then I modified the file, and then at last, deleted it.
 
